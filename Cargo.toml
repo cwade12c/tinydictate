@@ -4,6 +4,7 @@ version = "0.1.0"
 edition = "2024"
 rust-version = "1.85"
 license = "Apache-2.0"
+repository = "https://github.com/cwade12c/tinydictate"
 description = "Fast, local, offline speech-to-text dictation for Linux powered by TinyASR"
 keywords = ["speech-to-text", "dictation", "asr", "wayland", "tinyasr"]
 categories = ["command-line-utilities", "multimedia::audio"]
