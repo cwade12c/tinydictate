@@ -1,0 +1,49 @@
+# tinydictate configuration
+# Copy to ~/.config/tinydictate/config.toml
+
+# Language code recognized by the active model pack (e.g. "en", "es", "fr", "de").
+language = "en"
+
+# Model pack from TelegramMessenger/TinyASR (without .tzf extension).
+# Common packs:
+#   en-es-it-pt   (English, Spanish, Italian, Portuguese)
+#   en-ru-uk      (English, Russian, Ukrainian)
+#   fr-de         (French, German)
+#   zh            (Chinese)
+#   ja            (Japanese)
+#   ko            (Korean)
+model = "en-es-it-pt"
+
+# Output backend: "auto", "ydotool", "wtype", "xdotool", "clipboard", or "stdout"
+output = "auto"
+
+# Number of CPU threads for TinyASR inference (0 = auto-select up to 4 threads).
+threads = 0
+
+# Full-context re-decode beam width (1 = greedy/fastest, 4 = default accuracy).
+beam = 4
+
+# Lower CPU mode for older/slower laptops.
+low_cpu = false
+
+# Append a trailing space after each committed sentence so consecutive sentences
+# flow naturally when dictating into terminals and text fields.
+trailing_space = true
+
+# Send desktop notifications (via notify-send) when toggling dictation on/off.
+notifications = true
+
+# Delay between key events in milliseconds when using ydotool.
+ydotool_key_delay_ms = 4
+
+# Optional PipeWire/PulseAudio source target (empty = system default microphone).
+audio_target = ""
+
+# Optional custom vocabulary phrases biased during decoding (useful for CLI commands,
+# project names, and domain jargon).
+context_phrases = [
+  # "kubectl",
+  # "systemd",
+  # "Wayland",
+  # "Cargo",
+]

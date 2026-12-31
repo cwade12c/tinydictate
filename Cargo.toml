@@ -1,0 +1,26 @@
+[package]
+name = "tinydictate"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.85"
+license = "Apache-2.0"
+description = "Fast, local, offline speech-to-text dictation for Linux powered by TinyASR"
+keywords = ["speech-to-text", "dictation", "asr", "wayland", "tinyasr"]
+categories = ["command-line-utilities", "multimedia::audio"]
+
+[dependencies]
+anyhow = "1"
+clap = { version = "4", features = ["derive"] }
+ctrlc = { version = "3", features = ["termination"] }
+flate2 = "1"
+hound = "3"
+serde = { version = "1", features = ["derive"] }
+tinyasr = { git = "https://github.com/dkaraush/tinyasr.git", rev = "c2e03f26442ab2e4b9e14c3919a85eede2f86d84" }
+toml = "0.8"
+ureq = { version = "2", default-features = false, features = ["tls"] }
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1
+strip = "symbols"

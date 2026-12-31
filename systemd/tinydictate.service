@@ -1,0 +1,13 @@
+[Unit]
+Description=tinydictate offline speech-to-text daemon
+After=graphical-session.target pipewire.service ydotoold.service
+PartOf=graphical-session.target
+Wants=ydotoold.service
+
+[Service]
+ExecStart=%h/.local/bin/tinydictate daemon
+Restart=on-failure
+RestartSec=2
+
+[Install]
+WantedBy=graphical-session.target
