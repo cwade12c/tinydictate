@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="assets/banner.jpg" alt="tinydictate — Local offline Linux dictation powered by TinyASR" width="100%">
+</p>
+
 # tinydictate
 
 Fast, local, offline speech-to-text dictation for Linux powered by [TinyASR](https://github.com/dkaraush/tinyasr) (`TelegramMessenger/TinyASR`).
