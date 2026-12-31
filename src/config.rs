@@ -17,6 +17,7 @@ pub enum OutputMode {
     Ydotool,
     Wtype,
     Xdotool,
+    Paste,
     Clipboard,
     Stdout,
 }
@@ -28,8 +29,35 @@ impl std::fmt::Display for OutputMode {
             Self::Ydotool => write!(f, "ydotool"),
             Self::Wtype => write!(f, "wtype"),
             Self::Xdotool => write!(f, "xdotool"),
+            Self::Paste => write!(f, "paste"),
             Self::Clipboard => write!(f, "clipboard"),
             Self::Stdout => write!(f, "stdout"),
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize, ValueEnum)]
+#[serde(rename_all = "kebab-case")]
+pub enum PasteShortcut {
+    /// Shift+Insert — works in most Linux terminals as well as GTK/Qt/browser text fields.
+    #[default]
+    ShiftInsert,
+    /// Ctrl+V — standard GUI paste shortcut.
+    CtrlV,
+    /// Ctrl+Shift+V — standard Linux terminal paste shortcut.
+    CtrlShiftV,
+}
+
+impl PasteShortcut {
+    /// Returns the Linux evdev `ydotool key` press/release sequence for this shortcut.
+    pub fn ydotool_key_args(self) -> &'static [&'static str] {
+        match self {
+            // KEY_LEFTSHIFT (42) + KEY_INSERT (110)
+            Self::ShiftInsert => &["42:1", "110:1", "110:0", "42:0"],
+            // KEY_LEFTCTRL (29) + KEY_V (47)
+            Self::CtrlV => &["29:1", "47:1", "47:0", "29:0"],
+            // KEY_LEFTCTRL (29) + KEY_LEFTSHIFT (42) + KEY_V (47)
+            Self::CtrlShiftV => &["29:1", "42:1", "47:1", "47:0", "42:0", "29:0"],
         }
     }
 }
@@ -45,7 +73,10 @@ pub struct Config {
     pub low_cpu: bool,
     pub trailing_space: bool,
     pub notifications: bool,
+    pub sound_cues: bool,
     pub ydotool_key_delay_ms: u32,
+    pub ydotool_unicode_fallback: bool,
+    pub paste_shortcut: PasteShortcut,
     pub audio_target: String,
     pub context_phrases: Vec<String>,
 }
@@ -61,7 +92,10 @@ impl Default for Config {
             low_cpu: false,
             trailing_space: true,
             notifications: true,
+            sound_cues: true,
             ydotool_key_delay_ms: 4,
+            ydotool_unicode_fallback: true,
+            paste_shortcut: PasteShortcut::ShiftInsert,
             audio_target: String::new(),
             context_phrases: Vec::new(),
         }
@@ -148,7 +182,9 @@ mod tests {
         let cfg: Config = toml::from_str(
             r#"
             language = "es"
-            output = "stdout"
+            output = "paste"
+            paste_shortcut = "ctrl-v"
+            sound_cues = false
             context_phrases = ["kubectl", "Wayland"]
             "#,
         )
@@ -156,7 +192,10 @@ mod tests {
 
         assert_eq!(cfg.language, "es");
         assert_eq!(cfg.model, DEFAULT_MODEL);
-        assert_eq!(cfg.output, OutputMode::Stdout);
+        assert_eq!(cfg.output, OutputMode::Paste);
+        assert_eq!(cfg.paste_shortcut, PasteShortcut::CtrlV);
+        assert!(!cfg.sound_cues);
+        assert!(cfg.ydotool_unicode_fallback);
         assert_eq!(cfg.beam, tinyasr::DEFAULT_BEAM);
         assert!(cfg.trailing_space);
         assert_eq!(cfg.ydotool_key_delay_ms, 4);

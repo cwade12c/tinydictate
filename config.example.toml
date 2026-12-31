@@ -14,7 +14,8 @@ language = "en"
 #   ko            (Korean)
 model = "en-es-it-pt"
 
-# Output backend: "auto", "ydotool", "wtype", "xdotool", "clipboard", or "stdout"
+# Output backend: "auto", "ydotool", "wtype", "xdotool", "paste", "clipboard", or "stdout"
+# "paste" copies text to the clipboard and triggers `paste_shortcut` (fast + full Unicode).
 output = "auto"
 
 # Number of CPU threads for TinyASR inference (0 = auto-select up to 4 threads).
@@ -33,8 +34,21 @@ trailing_space = true
 # Send desktop notifications (via notify-send) when toggling dictation on/off.
 notifications = true
 
+# Play a subtle ascending/descending chime via PipeWire/PulseAudio/ALSA on start/stop.
+sound_cues = true
+
 # Delay between key events in milliseconds when using ydotool.
 ydotool_key_delay_ms = 4
+
+# When using ydotool on GNOME/KDE Wayland, automatically fall back to clipboard+paste
+# for sentences containing non-ASCII Unicode characters (e.g. ñ, é, ü, 日本語, привет).
+ydotool_unicode_fallback = true
+
+# Key chord used by `output = "paste"` and `ydotool_unicode_fallback`:
+#   "shift-insert"  (default — works in most Linux terminals AND GUI apps)
+#   "ctrl-v"        (standard GUI paste)
+#   "ctrl-shift-v"  (standard terminal paste)
+paste_shortcut = "shift-insert"
 
 # Optional PipeWire/PulseAudio source target (empty = system default microphone).
 audio_target = ""

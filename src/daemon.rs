@@ -13,6 +13,7 @@ use anyhow::{Context, Result, bail};
 use crate::config::Config;
 use crate::engine::{Engine, SessionStats};
 use crate::inject::{Injector, notify};
+use crate::sound::{SoundCue, play_cue};
 
 struct ActiveSession {
     stop: Arc<AtomicBool>,
@@ -24,6 +25,23 @@ pub enum DaemonStatus {
     Idle,
     Listening,
     Stopped,
+}
+
+impl DaemonStatus {
+    /// Returns Waybar-compatible JSON output for custom status bar modules.
+    pub fn waybar_json(self) -> &'static str {
+        match self {
+            Self::Idle => {
+                r#"{"text":"󰍭","class":"idle","alt":"idle","tooltip":"tinydictate: idle (click to start)"}"#
+            }
+            Self::Listening => {
+                r#"{"text":"󰍬","class":"listening","alt":"listening","tooltip":"tinydictate: listening (click to stop)"}"#
+            }
+            Self::Stopped => {
+                r#"{"text":"󰍮","class":"stopped","alt":"stopped","tooltip":"tinydictate: daemon stopped"}"#
+            }
+        }
+    }
 }
 
 impl std::fmt::Display for DaemonStatus {
@@ -58,7 +76,7 @@ pub fn run_daemon(models_dir: &Path, socket_path: &Path, config: Config) -> Resu
         config.effective_threads()
     );
     let engine = Arc::new(Engine::load(models_dir, &config)?);
-    let injector = Injector::new(config.output, config.ydotool_key_delay_ms);
+    let injector = Injector::from_config(&config);
 
     let listener = UnixListener::bind(socket_path)
         .with_context(|| format!("failed to bind socket {}", socket_path.display()))?;
@@ -106,7 +124,7 @@ pub fn run_daemon(models_dir: &Path, socket_path: &Path, config: Config) -> Resu
 
     eprintln!("Shutting down tinydictate daemon...");
     if let Some(session) = active.take() {
-        stop_session(session, config.notifications);
+        stop_session(session, config.notifications, config.sound_cues);
     }
     let _ = fs::remove_file(socket_path);
     Ok(())
@@ -131,7 +149,7 @@ fn handle_client(
     match cmd {
         "toggle" => {
             if let Some(session) = active.take() {
-                stop_session(session, config.notifications);
+                stop_session(session, config.notifications, config.sound_cues);
                 "OK idle\n".to_string()
             } else {
                 start_session(active, engine, config, injector);
@@ -146,7 +164,7 @@ fn handle_client(
         }
         "stop" => {
             if let Some(session) = active.take() {
-                stop_session(session, config.notifications);
+                stop_session(session, config.notifications, config.sound_cues);
             }
             "OK idle\n".to_string()
         }
@@ -174,6 +192,7 @@ fn start_session(
     let worker_config = config.clone();
     let worker_injector = injector.clone();
 
+    play_cue(config.sound_cues, SoundCue::Start);
     notify(config.notifications, "Dictation started", "Listening...");
     eprintln!("Session started");
 
@@ -184,8 +203,9 @@ fn start_session(
     *active = Some(ActiveSession { stop, handle });
 }
 
-fn stop_session(session: ActiveSession, notifications: bool) {
+fn stop_session(session: ActiveSession, notifications: bool, sound_cues: bool) {
     session.stop.store(true, Ordering::SeqCst);
+    play_cue(sound_cues, SoundCue::Stop);
     match session.handle.join() {
         Ok(Ok(stats)) => {
             eprintln!(
@@ -253,5 +273,29 @@ pub fn query_status(socket_path: &Path) -> DaemonStatus {
         Ok(state) if state == "listening" => DaemonStatus::Listening,
         Ok(state) if state == "idle" => DaemonStatus::Idle,
         _ => DaemonStatus::Stopped,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn waybar_json_contains_expected_class() {
+        assert!(
+            DaemonStatus::Idle
+                .waybar_json()
+                .contains(r#""class":"idle""#)
+        );
+        assert!(
+            DaemonStatus::Listening
+                .waybar_json()
+                .contains(r#""class":"listening""#)
+        );
+        assert!(
+            DaemonStatus::Stopped
+                .waybar_json()
+                .contains(r#""class":"stopped""#)
+        );
     }
 }

@@ -4,4 +4,6 @@ pub mod daemon;
 pub mod engine;
 pub mod inject;
 pub mod models;
+pub mod ptt;
+pub mod sound;
 pub mod text;

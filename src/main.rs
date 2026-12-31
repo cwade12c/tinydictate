@@ -16,6 +16,8 @@ use tinydictate::inject::{
     Injector, ResolvedOutput, find_ydotool_socket, is_wayland, resolve_output,
 };
 use tinydictate::models::{KNOWN_MODELS, asr_model_path, download_models, vad_model_path};
+use tinydictate::ptt::{has_readable_input_devices, run_ptt};
+use tinydictate::sound::detect_playback_backend;
 
 #[derive(Parser)]
 #[command(
@@ -73,8 +75,13 @@ enum Commands {
         #[arg(short, long)]
         threads: Option<usize>,
 
+        /// Disable desktop notifications on start/stop
         #[arg(long)]
         no_notifications: bool,
+
+        /// Disable synthesized start/stop audio chimes
+        #[arg(long)]
+        no_sounds: bool,
     },
 
     /// Toggle dictation on/off via the running daemon
@@ -87,7 +94,18 @@ enum Commands {
     Stop,
 
     /// Print daemon status (idle, listening, or stopped)
-    Status,
+    Status {
+        /// Output JSON formatted for Waybar custom modules
+        #[arg(long)]
+        waybar: bool,
+    },
+
+    /// Hold-to-talk listener using Linux evdev keyboard events (requires `input` group)
+    Ptt {
+        /// Key to hold for dictation (rightalt, rightctrl, f13, pause, scrolllock, capslock, insert, or keycode)
+        #[arg(short, long, default_value = "rightalt")]
+        key: String,
+    },
 
     /// Run foreground live dictation (Ctrl+C to stop and flush)
     Listen {
@@ -154,10 +172,14 @@ fn main() -> Result<()> {
             output,
             threads,
             no_notifications,
+            no_sounds,
         } => {
             apply_overrides(&mut config, language, model, output, threads);
             if no_notifications {
                 config.notifications = false;
+            }
+            if no_sounds {
+                config.sound_cues = false;
             }
             run_daemon(&models_dir, &socket_path, config)?;
         }
@@ -173,8 +195,16 @@ fn main() -> Result<()> {
             let state = send_command(&socket_path, "stop")?;
             println!("{state}");
         }
-        Commands::Status => {
-            println!("{}", query_status(&socket_path));
+        Commands::Status { waybar } => {
+            let status = query_status(&socket_path);
+            if waybar {
+                println!("{}", status.waybar_json());
+            } else {
+                println!("{status}");
+            }
+        }
+        Commands::Ptt { key } => {
+            run_ptt(&socket_path, &key)?;
         }
         Commands::Listen {
             language,
@@ -190,7 +220,7 @@ fn main() -> Result<()> {
             }
 
             let engine = Engine::load(&models_dir, &config)?;
-            let injector = Injector::new(config.output, config.ydotool_key_delay_ms);
+            let injector = Injector::from_config(&config);
 
             let stop = Arc::new(AtomicBool::new(false));
             {
@@ -317,6 +347,19 @@ fn run_doctor(models_dir: &Path, socket_path: &Path, config: &Config) -> Result<
         }
     }
 
+    match detect_playback_backend() {
+        Some(pb) => println!(
+            "[INFO] Sound cues:   {} ({})",
+            pb.label(),
+            if config.sound_cues {
+                "enabled"
+            } else {
+                "disabled"
+            }
+        ),
+        None => println!("[INFO] Sound cues:   no playback binary found (pw-play/paplay/aplay)"),
+    }
+
     let session_type = if is_wayland() { "wayland" } else { "x11/other" };
     let resolved = resolve_output(config.output);
     println!(
@@ -324,7 +367,7 @@ fn run_doctor(models_dir: &Path, socket_path: &Path, config: &Config) -> Result<
         config.output
     );
 
-    if resolved == ResolvedOutput::Ydotool {
+    if matches!(resolved, ResolvedOutput::Ydotool | ResolvedOutput::Paste) {
         let uinput_ok = OpenOptions::new()
             .read(true)
             .write(true)
@@ -362,6 +405,15 @@ fn run_doctor(models_dir: &Path, socket_path: &Path, config: &Config) -> Result<
             );
         }
     }
+
+    println!(
+        "[INFO] Evdev PTT:    {}",
+        if has_readable_input_devices() {
+            "ready (/dev/input keyboard readable)"
+        } else {
+            "not configured (add user to `input` group for `tinydictate ptt`, or use compositor bind/bindr)"
+        }
+    );
 
     println!(
         "[INFO] Notify:       {}",
